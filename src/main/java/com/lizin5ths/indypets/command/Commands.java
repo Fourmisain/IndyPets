@@ -6,7 +6,6 @@ import com.lizin5ths.indypets.config.HornSetting;
 import com.lizin5ths.indypets.config.ServerConfig;
 import com.mojang.brigadier.Command;
 import com.mojang.brigadier.LiteralMessage;
-import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
@@ -15,56 +14,73 @@ import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.minecraft.commands.CommandSourceStack;
-import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.IdentifierArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.Permission;
+import net.minecraft.server.permissions.PermissionCheck;
 import net.minecraft.tags.InstrumentTags;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
 
 import static com.lizin5ths.indypets.util.IndyPetsUtil.*;
-import static com.mojang.brigadier.arguments.BoolArgumentType.bool;
-import static com.mojang.brigadier.arguments.IntegerArgumentType.integer;
-import static net.minecraft.commands.Commands.argument;
-import static net.minecraft.commands.Commands.literal;
+import static net.minecraft.commands.Commands.*;
+import static net.minecraft.commands.arguments.BooleanArgument.bool;
+import static net.minecraft.commands.arguments.IntegerArgument.integer;
 
 public class Commands {
-	private static class WhistleSuggestionProvider implements SuggestionProvider<CommandSourceStack> {
-		public static final WhistleSuggestionProvider INDEPENDENT = new WhistleSuggestionProvider(true);
-		public static final WhistleSuggestionProvider FOLLOWING = new WhistleSuggestionProvider(false);
+	public static Permission.Atom VANILLA_PERMISSION = Permission.Atom.create(IndyPets.id("vanilla"));
+
+	public static final SuggestionProvider<CommandSourceStack> SUGGEST_WHISTLE_INDEPENDENT = SuggestionProviders.serverOnly(WhistleSuggestion.INDEPENDENT);
+	public static final SuggestionProvider<CommandSourceStack> SUGGEST_WHISTLE_FOLLOWING = SuggestionProviders.serverOnly(WhistleSuggestion.FOLLOWING);
+	public static final SuggestionProvider<CommandSourceStack> SUGGEST_HORN_TYPES = SuggestionProviders.serverOnly(new HornTypeSuggestion());
+	public static final SuggestionProvider<CommandSourceStack> SUGGEST_HORN_SETTINGS = SuggestionProviders.serverOnly(new HornSettingSuggestion());
+
+	private static class WhistleSuggestion implements ServerOnlyCustomSuggestion {
+		public static final WhistleSuggestion INDEPENDENT = new WhistleSuggestion(true);
+		public static final WhistleSuggestion FOLLOWING = new WhistleSuggestion(false);
 
 		private final boolean independent;
 
-		public WhistleSuggestionProvider(boolean independent) {
+		public WhistleSuggestion(boolean independent) {
 			this.independent = independent;
 		}
 
 		@Override
-		public CompletableFuture<Suggestions> getSuggestions(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) throws CommandSyntaxException {
-			var level = context.getSource().getLevel();
-			var player = context.getSource().getPlayerOrException();
+		public CompletableFuture<Suggestions> generate(MinecraftServer server, CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) throws CommandSyntaxException {
+			var source = context.getSource();
 
-			var suggestions = new ArrayList<Identifier>();
+			if (!(source.entity() instanceof ServerPlayer player)) {
+				IndyPets.LOGGER.warn("source entity not a player");
+				return SuggestionContext.suggestResource(List.of(), builder);
+			}
 
 			var config = ServerConfig.getDefaultedPlayerConfig(player.getUUID());
 
+			var suggestions = new ArrayList<Identifier>();
+
 			// suggest ids of owned, nearby pets that can be affected
-			for (var entity : level.getEntities((Entity) null,
+			for (var entity : source.level().getEntities((Entity) null,
 					new AABB(player.position(), player.position()).inflate(config.whistleRadius),
 					entity -> canInteract(player, entity) && independent == isIndependent(entity))) {
 				suggestions.add(BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType()));
 			}
 
-			return SharedSuggestionProvider.suggestResource(suggestions, builder);
+			return SuggestionContext.suggestResource(suggestions, builder);
 		}
 	}
 
@@ -154,9 +170,9 @@ public class Commands {
 	}
 
 	// note: a EnumArgumentType<HornSetting> would need to be registered in ArgumentTypes, which requires the client knowing about the enum, hence we just use strings
-	private static class HornSettingSuggestionProvider implements SuggestionProvider<CommandSourceStack> {
+	private static class HornSettingSuggestion implements ServerOnlyCustomSuggestion {
 		@Override
-		public CompletableFuture<Suggestions> getSuggestions(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) throws CommandSyntaxException {
+		public CompletableFuture<Suggestions> generate(MinecraftServer server, CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) throws CommandSyntaxException {
 			for (var hornSetting : HornSetting.values()) {
 				builder.suggest(hornSetting.getSerializedName());
 			}
@@ -165,10 +181,12 @@ public class Commands {
 		}
 	}
 
-	private static class HornTypeSuggestionProvider implements SuggestionProvider<CommandSourceStack> {
+	private static class HornTypeSuggestion implements ServerOnlyCustomSuggestion {
 		@Override
-		public CompletableFuture<Suggestions> getSuggestions(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) throws CommandSyntaxException {
-			context.getSource().registryAccess()
+		public CompletableFuture<Suggestions> generate(MinecraftServer server, CommandContext<? extends SuggestionContext> context, SuggestionsBuilder builder) throws CommandSyntaxException {
+			context.getSource()
+				.level()
+				.registryAccess()
 				.lookupOrThrow(Registries.INSTRUMENT)
 				.get(InstrumentTags.GOAT_HORNS)
 				.ifPresent(horns -> {
@@ -242,7 +260,7 @@ public class Commands {
 
 			Config.resetVanilla(player.getUUID());
 
-			player.sendSystemMessage(Component.literal("Reset config to server default"));
+			player.sendSystemMessage(Component.literal("Config reset to server default"));
 
 			return 0;
 		}
@@ -276,73 +294,73 @@ public class Commands {
 				.then(literal("whistle")
 					.executes(WhistleCommand.WHISTLE)
 					.then(argument("targets", IdentifierArgument.id())
-						.suggests(WhistleSuggestionProvider.INDEPENDENT)
+						.suggests(SUGGEST_WHISTLE_INDEPENDENT)
 						.executes(WhistleCommand.TARGETED_WHISTLE)))
-				.then(net.minecraft.commands.Commands.literal("unwhistle")
+				.then(literal("unwhistle")
 					.executes(WhistleCommand.UNWHISTLE)
 					.then(argument("targets", IdentifierArgument.id())
-						.suggests(WhistleSuggestionProvider.FOLLOWING)
+						.suggests(SUGGEST_WHISTLE_FOLLOWING)
 						.executes(WhistleCommand.TARGETED_UNWHISTLE)))
-				.then(net.minecraft.commands.Commands.literal("horn")
-					.requires(Commands::isVanillaPlayer)
+				.then(literal("horn")
+					.requires(hasPermission(new PermissionCheck.Require(VANILLA_PERMISSION)))
 					.executes(new GetHornSettingsCommand())
 					.then(argument("horn_type", IdentifierArgument.id())
-						.suggests(new HornTypeSuggestionProvider())
-						.then(argument("setting", StringArgumentType.string())
-							.suggests(new HornSettingSuggestionProvider())
+						.suggests(SUGGEST_HORN_TYPES)
+						.then(argument("setting", StringArgument.string())
+							.suggests(SUGGEST_HORN_SETTINGS)
 							.executes(new SetHornSettingCommand()))))
-				.then(net.minecraft.commands.Commands.literal("config")
-					.requires(Commands::isVanillaPlayer)
-					.then(net.minecraft.commands.Commands.literal("set")
-						.then(net.minecraft.commands.Commands.literal("silentMode")
+				.then(literal("config")
+					.requires(hasPermission(new PermissionCheck.Require(VANILLA_PERMISSION)))
+					.then(literal("set")
+						.then(literal("silentMode")
 							.then(argument("value", bool())
 								.executes(new SetConfigOptionCommand<Boolean>((config, value) -> {
 									config.silentMode = value;
 								}))))
-						.then(net.minecraft.commands.Commands.literal("regularInteract")
+						.then(literal("regularInteract")
 							.then(argument("value", bool())
 								.executes(new SetConfigOptionCommand<Boolean>((config, value) -> {
 									config.regularInteract = value;
 								}))))
-						.then(net.minecraft.commands.Commands.literal("sneakInteract")
+						.then(literal("sneakInteract")
 							.then(argument("value", bool())
 								.executes(new SetConfigOptionCommand<Boolean>((config, value) -> {
 									config.sneakInteract = value;
 								}))))
-						.then(net.minecraft.commands.Commands.literal("homeRadius")
+						.then(literal("homeRadius")
 							.then(argument("0 - 128", integer())
 								.executes(new SetConfigOptionCommand<Integer>((config, value) -> {
 									if (!(0 <= value && value <= 128)) throw new SimpleCommandExceptionType(new LiteralMessage("needs to be between 0 and 128")).create();
 									config.homeRadius = value;
 								}))))
-						.then(net.minecraft.commands.Commands.literal("whistleRadius")
+						.then(literal("whistleRadius")
 							.then(argument("4 - 144", integer())
 								.executes(new SetConfigOptionCommand<Integer>((config, value) -> {
 									if (!(4 <= value && value <= 144)) throw new SimpleCommandExceptionType(new LiteralMessage("needs to be between 4 and 144")).create();
 									config.whistleRadius = value;
 								}))))
 					)
-					.then(net.minecraft.commands.Commands.literal("help")
-						.then(net.minecraft.commands.Commands.literal("silentMode")
+					.then(literal("help")
+						.then(literal("silentMode")
 							.executes(new HelpCommand()))
-						.then(net.minecraft.commands.Commands.literal("regularInteract")
+						.then(literal("regularInteract")
 							.executes(new HelpCommand()))
-						.then(net.minecraft.commands.Commands.literal("sneakInteract")
+						.then(literal("sneakInteract")
 							.executes(new HelpCommand()))
-						.then(net.minecraft.commands.Commands.literal("homeRadius")
+						.then(literal("homeRadius")
 							.executes(new HelpCommand()))
-						.then(net.minecraft.commands.Commands.literal("whistleRadius")
+						.then(literal("whistleRadius")
 							.executes(new HelpCommand()))
 					)
-					.then(net.minecraft.commands.Commands.literal("get")
+					.then(literal("get")
 						.executes(new GetConfigCommand()))
-					.then(net.minecraft.commands.Commands.literal("reset")
+					.then(literal("reset")
 						.executes(new ResetConfigCommand()))));
 
 		});
 	}
 
-	private static boolean isVanillaPlayer(CommandSourceStack source) {
-		return source.getPlayer() != null && !ServerConfig.HAS_MOD_INSTALLED.contains(source.getPlayer().getUUID());
+	public static boolean isVanillaPlayer(ServerPlayer player) {
+		return !ServerConfig.HAS_MOD_INSTALLED.contains(player.getUUID());
 	}
 }

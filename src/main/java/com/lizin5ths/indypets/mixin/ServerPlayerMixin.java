@@ -1,8 +1,11 @@
 package com.lizin5ths.indypets.mixin;
 
+import com.lizin5ths.indypets.command.Commands;
 import com.lizin5ths.indypets.config.ServerConfig;
+import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import com.mojang.authlib.GameProfile;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionSet;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -14,6 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import java.util.function.Consumer;
 
+import static com.lizin5ths.indypets.command.Commands.VANILLA_PERMISSION;
 import static com.lizin5ths.indypets.util.IndyPetsUtil.*;
 
 @Mixin(ServerPlayer.class)
@@ -37,5 +41,18 @@ public abstract class ServerPlayerMixin extends Player {
 
 			action.accept(entity);
 		};
+	}
+
+	@ModifyReturnValue(method = "permissions", at = @At("RETURN"))
+	public PermissionSet indypets$checkVanillaPermission(PermissionSet original) {
+		var player = (ServerPlayer) (Object) this;
+
+		return original.union(permission -> {
+			if (permission.equals(VANILLA_PERMISSION)) {
+				return Commands.isVanillaPlayer(player);
+			}
+
+			return false;
+		});
 	}
 }
