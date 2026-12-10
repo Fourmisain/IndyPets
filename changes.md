@@ -1,3 +1,7 @@
+## 1.5.9
+
+- port to 26.4
+
 ## 1.5.8
 
 - don't make right click interact change a pet's independence when holding food  
