@@ -1,3 +1,12 @@
+## 1.5.10
+
+- update Followers Teleport Too compatibility (now targeting Collective instead)
+- add Naturalist mobs to sneak interact blocklist since they sit/stand up using that
+
+## 1.5.9
+
+- port to 26.4
+
 ## 1.5.8
 
 - don't make right click interact change a pet's independence when holding food  
