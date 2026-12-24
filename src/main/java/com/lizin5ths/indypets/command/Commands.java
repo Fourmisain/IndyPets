@@ -242,7 +242,7 @@ public class Commands {
 
 			Config.resetVanilla(player.getUUID());
 
-			player.sendSystemMessage(Component.literal("Reset config to server default"));
+			player.sendSystemMessage(Component.literal("Config reset to server default"));
 
 			return 0;
 		}

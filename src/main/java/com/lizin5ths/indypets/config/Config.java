@@ -18,6 +18,7 @@ import net.fabricmc.api.EnvType;
 import net.fabricmc.api.Environment;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.InteractionResult;
+
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
