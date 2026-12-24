@@ -17,6 +17,7 @@
     "MinecraftServerMixin",
     "MobEntityMixin",
     "ParrotEntityFlyOntoTreeGoalMixin",
+    "PetFunctionsMixin",
     "PlayerEntityMixin",
     "ServerPlayerEntityMixin",
     "SitGoalMixin",

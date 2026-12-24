@@ -47,7 +47,10 @@ public class MixinPlugin implements IMixinConfigPlugin {
 			return testVersion("followersteleporttoo", "<3");
 
 		if (mixinClassName.endsWith("TeleportEventV3Mixin"))
-			return testVersion("followersteleporttoo", ">=3");
+			return testVersion("followersteleporttoo", ">=3 <=3.2");
+
+		if (mixinClassName.equals("PetFunctionsMixin"))
+			return testVersion("collective", ">=8.97");
 
 		return true;
 	}
