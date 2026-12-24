@@ -37,6 +37,9 @@ public class Blocklist {
 		// Cobblemon have a custom sneak interact menu that would be blocked by this mod
 		blocklist.modBlocklist.add("cobblemon");
 
+		// Naturalist mobs sit/stand up using shift right click
+		blocklist.modBlocklist.add("naturalist");
+
 		return blocklist;
 	}
 

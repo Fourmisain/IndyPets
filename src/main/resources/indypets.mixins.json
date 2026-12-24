@@ -20,6 +20,7 @@
     "WanderAroundGoalMixin",
     "access.ServerConfigurationNetworkHandlerAccessor",
     "access.WanderAroundGoalAccessor",
+    "compat.collective.PetFunctionsMixin",
     "compat.followersteleporttoo.TeleportEventMixin",
     "compat.followersteleporttoo.TeleportEventV3Mixin",
     "compat.friendsandfoes.GlareBrainMixin",
