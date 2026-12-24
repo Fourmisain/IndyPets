@@ -1,3 +1,10 @@
+## 1.4.16
+
+backported from 1.5.10:
+
+- [1.20.1, 1.21.1] update Followers Teleport Too compatibility (now targeting Collective instead)
+- add Naturalist mobs to sneak interact blocklist since they sit/stand up using that
+
 ## 1.4.15
 
 backported from 1.5.8:
