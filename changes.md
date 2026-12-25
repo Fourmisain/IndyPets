@@ -1,3 +1,7 @@
+## 1.5.11
+
+- target older Collective namespace (fix crash on older versions)
+
 ## 1.5.10
 
 - update Followers Teleport Too compatibility (now targeting Collective instead)
