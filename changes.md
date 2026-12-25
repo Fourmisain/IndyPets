@@ -1,3 +1,9 @@
+## 1.4.17
+
+backported from 1.5.11:
+
+- target older Collective namespace as well (fix crash on older versions)
+
 ## 1.4.16
 
 backported from 1.5.10:
